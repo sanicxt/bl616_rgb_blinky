@@ -1,21 +1,25 @@
-# AI Thinker M62 12F Learning Demo
+# AI Thinker M62 12F Board Learning Demo
 
-Hands-on learning project for the AI Thinker M62 12F board and BL616 chip.
+Hands-on firmware for learning the AI Thinker M62 12F board and the BL616 chip through the Bouffalo SDK.
 
-This is a small demo meant to explore how the board works, not a serious production app.
+This is not a polished product or production IoT app. It is a small lab project that puts several board features in one place so you can see how WiFi, BLE, GPIO, lwIP, FreeRTOS, and the SDK build system fit together.
 
-Target chip: BL616.
+## What It Does
 
-## Features
+- Connects to a 2.4 GHz WiFi network as a station
+- Serves a tiny HTTP dashboard at `http://<board-ip>/`
+- Starts a board AP hotspot from the web UI
+- Advertises as a BLE peripheral named `BL616 RGB Binky`
+- Exposes a custom BLE GATT sensor service
+- Reads a DHT11 on GPIO
+- Drives RGB, white, and warm LEDs
+- Shows how SDK examples can be combined into one learning firmware
 
-- WiFi station connect from `main.c`
-- HTTP dashboard on `http://<ip>/`
-- BLE peripheral sensor service
-- RGB + white + warm LEDs
-- DHT11 sensor on GPIO
-- a few cool board tricks you can poke at while learning the SDK
+## Board Target
 
-## Quick Start
+- Board used: `AI Thinker M62 12F`
+- Chip: `BL616`
+- SDK board target used for building: `bl616dk`
 
 Build:
 
@@ -29,39 +33,53 @@ Flash:
 make flash CHIP=bl616 BOARD=bl616dk COMX=/dev/ttyUSB0
 ```
 
-## WiFi
+## WiFi Setup
 
-Edit these in `main.c`:
+Edit these placeholders in `main.c` before building:
 
 ```c
 static char wifi_ssid[] = "YOUR_SSID";
 static char wifi_password[] = "YOUR_PASSWORD";
 ```
 
-The app uses `wifi_mgmr_sta_quickconnect()` and expects a 2.4 GHz AP.
+The station path follows the SDK WiFi manager flow:
+
+- `async_register_event_filter(EV_WIFI, ...)`
+- `wifi_task_create()`
+- `fhost_init()`
+- `wifi_mgmr_task_start()` after `CODE_WIFI_ON_INIT_DONE`
+- `wifi_mgmr_sta_quickconnect()` after `CODE_WIFI_ON_MGMR_DONE`
+
+## Hotspot Mode
+
+The web UI has a `Start Hotspot` button.
+
+Current AP settings:
+
+- SSID: `BL616_HOTSPOT`
+- Password: `12345678`
+- Security: `WPA2`
+- IP: `192.168.4.1`
+- DHCP server: enabled
+
+This is for learning AP mode and station/AP state handling, not for secure deployment.
 
 ## BLE
 
-Device name:
+Use nRF Connect or another BLE scanner:
 
-- `BL616 RGB Binky`
-
-Use nRF Connect:
-
-1. Scan
+1. Scan for `BL616 RGB Binky`
 2. Connect
 3. Read the sensor data characteristic
-4. Enable notify on that characteristic
-5. Write any byte to the trigger characteristic
+4. Enable notifications on the sensor data characteristic
+5. Write any byte to the trigger characteristic to push an update
 
-Web UI buttons:
+Web UI BLE buttons:
 
 - `Send BLE Update`
 - `Start BLE`
 
-## GPIO
-
-Pins:
+## GPIO Used
 
 - `IO1` red LED
 - `IO30` green LED
@@ -70,6 +88,18 @@ Pins:
 - `IO27` warm LED
 - `IO3` DHT11 data
 
+## SDK References
+
+These are the SDK examples this project is based on:
+
+- `bouffalo_sdk/examples/wifi/sta/wifi_http/main.c` for WiFi firmware/task startup
+- `bouffalo_sdk/examples/wifi/sta/wifi_tcp/main.c` for the same event-driven WiFi pattern
+- `bouffalo_sdk/examples/wifi/coex/wifi_ble/main.c` for running WiFi and BLE together
+- `bouffalo_sdk/examples/wifi/sta/smartconfig_softap/main.c` for SoftAP/AP startup
+- `bouffalo_sdk/examples/btble/peripheral/main.c` for BLE controller, host, and advertising startup
+- `bouffalo_sdk/examples/btble/peripheral/ble_tp_svc.c` for custom GATT service structure
+- `bouffalo_sdk/examples/wifi/defconfig` inherited by this project for WiFi defaults
+
 ## Learn More
 
-See `LEARNING_GUIDE.md` for the full SDK and project structure breakdown.
+Read `LEARNING_GUIDE.md` for the detailed walk-through of how this firmware maps to the SDK examples and APIs.

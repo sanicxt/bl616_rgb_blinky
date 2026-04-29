@@ -88,7 +88,6 @@ static struct bt_conn *ble_conn;
 static bool ble_notify_enabled;
 static uint8_t ble_sensor_value[32];
 static size_t ble_sensor_len;
-extern struct bt_gatt_attr sensor_attrs[];
 static void ble_start_adv(void);
 
 #define BLE_DEVICE_NAME "BL616 RGB Binky"
@@ -96,6 +95,31 @@ static void ble_start_adv(void);
 #define BT_UUID_SVC_SENSOR       BT_UUID_DECLARE_128(BT_UUID_128_ENCODE(0x4d1a0001, 0x8e2c, 0x4b52, 0x9b78, 0x2b0b1f2a0001))
 #define BT_UUID_CHAR_SENSOR_CTL  BT_UUID_DECLARE_128(BT_UUID_128_ENCODE(0x4d1a0002, 0x8e2c, 0x4b52, 0x9b78, 0x2b0b1f2a0001))
 #define BT_UUID_CHAR_SENSOR_DATA BT_UUID_DECLARE_128(BT_UUID_128_ENCODE(0x4d1a0003, 0x8e2c, 0x4b52, 0x9b78, 0x2b0b1f2a0001))
+
+enum {
+    SENSOR_ATTR_DATA_VALUE_INDEX = 4,
+};
+
+static ssize_t sensor_data_read(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+                                void *buf, u16_t len, u16_t offset);
+static ssize_t sensor_ctl_write(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+                                const void *buf, u16_t len, u16_t offset, u8_t flags);
+static void sensor_ccc_changed(const struct bt_gatt_attr *attr, u16_t value);
+
+static struct bt_gatt_attr sensor_attrs[] = {
+    BT_GATT_PRIMARY_SERVICE(BT_UUID_SVC_SENSOR),
+    BT_GATT_CHARACTERISTIC(BT_UUID_CHAR_SENSOR_CTL,
+                           BT_GATT_CHRC_WRITE | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
+                           BT_GATT_PERM_WRITE,
+                           NULL, sensor_ctl_write, NULL),
+    BT_GATT_CHARACTERISTIC(BT_UUID_CHAR_SENSOR_DATA,
+                           BT_GATT_CHRC_READ | BT_GATT_CHRC_NOTIFY,
+                           BT_GATT_PERM_READ,
+                           sensor_data_read, NULL, NULL),
+    BT_GATT_CCC(sensor_ccc_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
+};
+
+static struct bt_gatt_service sensor_service = BT_GATT_SERVICE(sensor_attrs);
 
 static void ble_update_sensor_value(void)
 {
@@ -114,7 +138,7 @@ static void ble_update_sensor_value(void)
 static void ble_send_sensor_notify(void)
 {
     if (ble_conn != NULL && ble_notify_enabled) {
-        bt_gatt_notify(ble_conn, &sensor_attrs[2], ble_sensor_value, ble_sensor_len);
+        bt_gatt_notify(ble_conn, &sensor_attrs[SENSOR_ATTR_DATA_VALUE_INDEX], ble_sensor_value, ble_sensor_len);
     }
 }
 
@@ -149,21 +173,6 @@ static void sensor_ccc_changed(const struct bt_gatt_attr *attr, u16_t value)
         ble_send_sensor_notify();
     }
 }
-
-struct bt_gatt_attr sensor_attrs[] = {
-    BT_GATT_PRIMARY_SERVICE(BT_UUID_SVC_SENSOR),
-    BT_GATT_CHARACTERISTIC(BT_UUID_CHAR_SENSOR_CTL,
-                           BT_GATT_CHRC_WRITE | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
-                           BT_GATT_PERM_WRITE,
-                           NULL, sensor_ctl_write, NULL),
-    BT_GATT_CHARACTERISTIC(BT_UUID_CHAR_SENSOR_DATA,
-                           BT_GATT_CHRC_READ | BT_GATT_CHRC_NOTIFY,
-                           BT_GATT_PERM_READ,
-                           sensor_data_read, NULL, NULL),
-    BT_GATT_CCC(sensor_ccc_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
-};
-
-static struct bt_gatt_service sensor_service = BT_GATT_SERVICE(sensor_attrs);
 
 static void ble_connected(struct bt_conn *conn, u8_t err)
 {
